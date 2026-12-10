@@ -1,5 +1,5 @@
 "use client";
-import { useState, Suspense } from "react";
+import { useState } from "react";
 import BlogsList from "./TrendingTopBlogs";
 
 export default function Articles() {
@@ -31,9 +31,7 @@ export default function Articles() {
                 <div className="absolute bottom-0 border-b-2 w-full -z-50"></div>
             </div>
 
-            <Suspense fallback={<p>Loading articles...</p>}>
-                <BlogsList selectedType={selectedType} />
-            </Suspense>
+            <BlogsList key={selectedType} selectedType={selectedType} />
         </div>
     );
 }

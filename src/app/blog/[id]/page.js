@@ -5,24 +5,39 @@ import Image from 'next/image';
 import { cardo } from '@/fonts/fonts';
 import Likes from '@/Utils/Likes';
 import Comments from '@/Components/Comments';
+import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
 
-export const revalidate = 60; 
-export const dynamicParams = true;
-export async function generateStaticParams() {
-  const blogs = await fetch(`${process.env.NEXT_PUBLIC_backend_url}/api/blog/all-blogs`).then((res) =>
-    res.json()
-  )
-  return blogs.blogs.map((blog) => ({
-    id: String(blog.id),
-  }))
+async function getBlog(backendUrl, id) {
+  if (!backendUrl) return null;
+  let response;
+  try {
+    response = await fetch(`${backendUrl}/api/blog/all-blogs/${encodeURIComponent(id)}`, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    return null;
+  }
+
+  if (response.status === 404) notFound();
+  if (!response.ok) return null;
+  return response.json().catch(() => null);
 }
 
-
 export default async function IdBlog({ params }) {
-  const { id } = await params
-  const blog = await fetch(`${process.env.NEXT_PUBLIC_backend_url}/api/blog/all-blogs/${id}`).then((res) =>
-    res.json()
-  )
+  await connection();
+  const { id } = await params;
+  const backendUrl = process.env.NEXT_PUBLIC_backend_url;
+  const blog = await getBlog(backendUrl, id);
+  if (!blog) {
+    return (
+      <>
+        <Navbar />
+        <p className='p-10'>This blog is temporarily unavailable. Please try again later.</p>
+      </>
+    );
+  }
 
   return (
     <>
@@ -53,7 +68,7 @@ export default async function IdBlog({ params }) {
 
           <div className='flex flex-col gap-y-12 w-full'>
             <div>
-              <Image src={`${process.env.NEXT_PUBLIC_backend_url}${normalizeImageUpload(blog.image)}`} alt={blog.title} height={500} width={500} className='w-full h-full object-cover' />
+              <Image src={`${backendUrl}${normalizeImageUpload(blog.image)}`} alt={blog.title} height={500} width={500} className='w-full h-full object-cover' />
             </div>
             <p className={`text-lg leading-9 ${cardo.className} leading-loose`}>{blog.content}</p>
           </div>
