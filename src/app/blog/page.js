@@ -4,18 +4,26 @@ import { normalizeImageUpload, formatDate } from '@/Utils/Misc';
 import Link from 'next/link';
 import Search from '@/Utils/Search';
 import Image from 'next/image';
+import { connection } from 'next/server';
 
 async function getBlogs() {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_backend_url}/api/blog/all-blogs`, {
-    next: {
-      revalidate: 3600,
-    }
-  })
-  const data = await res.json();
-  return data.blogs
+  const backendUrl = process.env.NEXT_PUBLIC_backend_url;
+  if (!backendUrl) return null;
+  try {
+    const response = await fetch(`${backendUrl}/api/blog/all-blogs`, {
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return Array.isArray(data.blogs) ? data.blogs : null;
+  } catch {
+    return null;
+  }
 }
 
 export default async function Page() {
+  await connection();
   const data = await getBlogs();
 
   return (
@@ -28,12 +36,13 @@ export default async function Page() {
             <h3>Discover what others are talking about</h3>
           </div>
           <div className='relative flex items-center gap-x-2'>
-            <Search blogs={data} />
+            {data && <Search blogs={data} />}
           </div>
         </div>
 
 
         <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-12'>
+          {!data && <p>Blogs are temporarily unavailable. Please try again later.</p>}
           {data?.map((blog) => (
             <div key={blog.id} className='block'>
               <Link href={`/blog/${blog.id}`} className='p-4 transition transform group-hover:scale-105 group-hover:shadow-xl w-80'>
